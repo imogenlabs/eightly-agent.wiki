@@ -18,34 +18,40 @@ Eight.ly Agent is a lightweight, cross-platform Docker management daemon written
 
 ## Architecture
 
-```
-                  +---------------------+
-                  |   Eight.ly OS UI    |
-                  |    (Dashboard)      |
-                  +----------+----------+
-                             |
-                   HTTPS + Bearer Token
-                             |
-                  +----------v----------+
-                  |  Eight.ly Agent     |
-                  |     :9001           |
-                  |                     |
-                  |  +---------------+  |
-                  |  | Auth (HMAC)   |  |
-                  |  | TLS (auto)    |  |
-                  |  | Registration  |  |
-                  |  | Heartbeat     |  |
-                  |  +---------------+  |
-                  +----------+----------+
-                             |
-                     Unix Socket / Named Pipe
-                             |
-                  +----------v----------+
-                  |   Docker Daemon     |
-                  |  /var/run/docker.sock|
-                  |  (or named pipe on  |
-                  |   Windows)          |
-                  +---------------------+
+```mermaid
+flowchart TB
+    subgraph clients["Clients"]
+        EOS["Eight.ly OS Dashboard"]
+        CLI["curl / SDK / Mobile"]
+    end
+
+    subgraph agent["Eight.ly Agent :9001"]
+        direction TB
+        TLS["TLS Termination"]
+        AUTH["HMAC-SHA256 Auth"]
+        subgraph endpoints["Endpoints"]
+            direction LR
+            HEALTH["/ping /healthz /readyz /version"]
+            METRICS["/metrics"]
+            PROXY["Docker API Proxy"]
+            WS["WebSocket Console"]
+            BROWSE["File Browser"]
+            HOST["Host Info"]
+        end
+        REG["Registration + Heartbeat"]
+    end
+
+    subgraph docker["Docker Engine"]
+        SOCK["Unix Socket / Named Pipe"]
+    end
+
+    clients -->|"HTTPS + Bearer Token"| TLS
+    TLS --> AUTH
+    AUTH --> endpoints
+    PROXY --> SOCK
+    WS -->|"WebSocket"| SOCK
+    BROWSE --> SOCK
+    REG -->|"HTTPS"| EOS
 ```
 
 The agent sits between the EOS dashboard and the local Docker daemon. All communication from EOS to the agent is over HTTPS with HMAC-SHA256 Bearer token authentication. The agent communicates with Docker via the Unix socket on Linux/macOS or the named pipe (`//./pipe/docker_engine`) on Windows.
