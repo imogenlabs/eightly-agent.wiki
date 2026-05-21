@@ -4,6 +4,12 @@ Eight.ly Agent is a lightweight, cross-platform Docker management daemon written
 
 **~2,000+ lines of Go. 129+ tests. v1.0.0 released. Apache 2.0 license. Hardened through 6 rounds of security review.**
 
+![Remote Environments — connected agents with heartbeat status](https://imogenlabs.ai/images/eightly/agent/agent-environments.webp)
+
+| | |
+|---|---|
+| ![Container list on local host](https://imogenlabs.ai/images/eightly/agent/agent-containers-local.webp) | ![Containers on remote agent host](https://imogenlabs.ai/images/eightly/agent/agent-containers-remote.webp) |
+
 ## Key Capabilities
 
 | Feature | Description |
