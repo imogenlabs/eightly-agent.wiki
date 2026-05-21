@@ -2,7 +2,7 @@
 
 Eight.ly Agent is a lightweight, cross-platform Docker management daemon written in Go. It runs on remote Docker hosts (Linux, macOS, and Windows) and lets [Eight.ly OS](https://eight.ly) manage them from a single dashboard. Deploy the agent on any machine with Docker, and EOS gains full container management, WebSocket console access, volume file browsing, and host monitoring -- all over authenticated TLS.
 
-**~2,000+ lines of Go. 129+ tests. v1.0.0 released. Apache 2.0 license. Hardened through 6 rounds of security review.**
+**~2,050 lines of Go. 134 tests. v1.0.0 released. Apache 2.0 license. Hardened through 6 rounds of security review.**
 
 ![Remote Environments — connected agents with heartbeat status](https://imogenlabs.ai/images/eightly/agent/agent-environments.webp)
 
@@ -82,7 +82,7 @@ internal/server/server.go           -- HTTP server lifecycle (used by service wr
 internal/tlsutil/tls.go             75 LOC -- self-signed cert generation
 internal/websocket/ws.go           125 LOC -- WebSocket attach + exec handlers
                                    -----
-                                  ~2,000+ LOC total
+                                  ~2,050 LOC total
 ```
 
 ## Dependencies
