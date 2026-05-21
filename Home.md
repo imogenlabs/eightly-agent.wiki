@@ -2,7 +2,7 @@
 
 Eight.ly Agent is a lightweight, cross-platform Docker management daemon written in Go. It runs on remote Docker hosts (Linux, macOS, and Windows) and lets [Eight.ly OS](https://eight.ly) manage them from a single dashboard. Deploy the agent on any machine with Docker, and EOS gains full container management, WebSocket console access, volume file browsing, and host monitoring -- all over authenticated TLS.
 
-**~1,400 lines of Go. Two dependencies. Zero config files.**
+**~2,000+ lines of Go. 129+ tests. v1.0.0 released. Apache 2.0 license. Hardened through 6 rounds of security review.**
 
 ## Key Capabilities
 
@@ -14,6 +14,7 @@ Eight.ly Agent is a lightweight, cross-platform Docker management daemon written
 | Host Info | Reports PCI devices, physical disks, and system metadata |
 | Registration | Auto-registers with Eight.ly OS and sends 30-second heartbeats |
 | Auto-TLS | Generates self-signed certificates on first start if none are provided |
+| Prometheus Metrics | Optional `/metrics` endpoint for monitoring (behind `--metrics` flag) |
 
 ## Architecture
 
@@ -69,7 +70,7 @@ internal/server/server.go           -- HTTP server lifecycle (used by service wr
 internal/tlsutil/tls.go             75 LOC -- self-signed cert generation
 internal/websocket/ws.go           125 LOC -- WebSocket attach + exec handlers
                                    -----
-                                  ~1,400 LOC total
+                                  ~2,000+ LOC total
 ```
 
 ## Dependencies
@@ -78,6 +79,7 @@ internal/websocket/ws.go           125 LOC -- WebSocket attach + exec handlers
 |--------|---------|
 | `github.com/gorilla/websocket` | WebSocket upgrade for container console |
 | `github.com/rs/zerolog` | Structured JSON logging |
+| `github.com/prometheus/client_golang` | Prometheus metrics exposition |
 
 No frameworks, no ORM, no config libraries.
 
