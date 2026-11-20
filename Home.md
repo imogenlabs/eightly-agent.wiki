@@ -1,25 +1,31 @@
+This page is published from the repository. Edit it there: [docs/wiki/index.md](https://github.com/imogenlabs/eightly-agent/blob/main/docs/wiki/index.md).
+
 # Eight.ly Agent
 
-Eight.ly Agent is a lightweight, cross-platform Docker management daemon written in Go. It runs on remote Docker hosts (Linux, macOS, and Windows) and lets [Eight.ly OS](https://eight.ly) manage them from a single dashboard. Deploy the agent on any machine with Docker, and EOS gains full container management, WebSocket console access, volume file browsing, and host monitoring -- all over authenticated TLS.
+Eight.ly Agent is a single Go binary that turns any Docker host into a managed node for Eight.ly OS. Deploy the agent on Linux, macOS, or Windows, point EOS at it, and get full container management, WebSocket console, file browsing, and system monitoring — all over authenticated TLS.
 
-**~2,050 lines of Go. 134 tests. v1.0.0 released. Apache 2.0 license. Hardened through 6 rounds of security review.**
+**About 4,800 lines of Go. Five dependencies. Zero config files.**
 
-![Remote Environments — connected agents with heartbeat status](https://imogenlabs.ai/images/eightly/agent/agent-environments.webp)
+**One Go binary. Apache 2.0 license. Hardened through security review.** The newest release is on the [Releases](https://github.com/imogenlabs/eightly-agent/releases) page.
+
+![Remote Environments — connected agents with heartbeat status](https://raw.githubusercontent.com/imogenlabs/eightly-agent/main/docs/images/agent-environments.webp)
+
+Switch between local and remote hosts from the environment dropdown. Every container, on every host, from one UI.
 
 | | |
 |---|---|
-| ![Container list on local host](https://imogenlabs.ai/images/eightly/agent/agent-containers-local.webp) | ![Containers on remote agent host](https://imogenlabs.ai/images/eightly/agent/agent-containers-remote.webp) |
+| ![Container list on local host](https://raw.githubusercontent.com/imogenlabs/eightly-agent/main/docs/images/agent-containers-local.webp) | ![Containers on remote agent host](https://raw.githubusercontent.com/imogenlabs/eightly-agent/main/docs/images/agent-containers-remote.webp) |
 
 ## Key Capabilities
 
 | Feature | Description |
 |---------|-------------|
-| Docker API Proxy | Forwards authenticated requests to the local Docker socket over HTTPS |
+| Docker API Proxy | Forwards authenticated requests on an allow-list of Docker endpoints to the local Docker socket, refusing requests that would reach the host |
 | WebSocket Console | Interactive container attach and exec via WebSocket |
 | File Browser | List, upload, download, delete, and rename files in Docker volumes |
 | Host Info | Reports PCI devices, physical disks, and system metadata |
-| Registration | Auto-registers with Eight.ly OS and sends 30-second heartbeats |
-| Auto-TLS | Generates self-signed certificates on first start if none are provided |
+| Registration | Enrolls with Eight.ly OS using a one-time enrollment token and sends 30-second heartbeats |
+| Auto-TLS | Serves a self-signed cert; pins the EOS server cert on first use (TOFU) |
 | Prometheus Metrics | Optional `/metrics` endpoint for monitoring (behind `--metrics` flag) |
 
 ## Architecture
@@ -65,25 +71,41 @@ The agent sits between the EOS dashboard and the local Docker daemon. All commun
 ## Package Layout
 
 ```
-cmd/agent/main.go                  128 LOC -- entry point, HTTP mux, TLS, graceful shutdown
-cmd/agent/service_linux.go          -- Linux service (systemd) integration
-cmd/agent/service_darwin.go         -- macOS service (launchd) integration
-cmd/agent/service_windows.go        -- Windows service (SCM) integration
-internal/auth/jwt.go                65 LOC -- HMAC shared-secret token validation middleware
-internal/browse/browse.go          143 LOC -- file browser (ls, get, put, delete, rename)
-internal/config/config.go           51 LOC -- CLI flags + env var parsing
-internal/config/defaults_linux.go   -- Linux platform defaults
-internal/config/defaults_darwin.go  -- macOS platform defaults
-internal/config/defaults_windows.go -- Windows platform defaults
-internal/hostinfo/hostinfo.go       87 LOC -- PCI device and physical disk detection
-internal/proxy/docker.go            50 LOC -- reverse proxy to Docker socket
-internal/register/register.go      268 LOC -- EOS registration + 30s heartbeat loop
-internal/server/server.go           -- HTTP server lifecycle (used by service wrappers)
-internal/tlsutil/tls.go             75 LOC -- self-signed cert generation
-internal/websocket/ws.go           125 LOC -- WebSocket attach + exec handlers
-                                   -----
-                                  ~2,050 LOC total
+cmd/agent/
+  main.go               -- entry point, subcommands, signal handling
+  healthcheck.go        -- `eightly-agent healthcheck` subcommand for container health checks
+  service_windows.go    -- Windows service (install/uninstall/start/stop/status)
+  service_other.go      -- stubs for Linux and macOS
+internal/auth/jwt.go    -- HMAC shared-secret token validation middleware
+internal/browse/        -- file browser (ls, get, put, delete, rename), confined to each volume
+internal/config/
+  config.go             -- CLI flags + env var parsing and validation
+  secretfile.go         -- --secret-file and --enroll-token-file reading
+  defaults_other.go     -- Linux/macOS default paths (unix socket, /data)
+  defaults_windows.go   -- Windows default paths (named pipe, ProgramData)
+internal/hostinfo/      -- PCI devices and physical disks (sysfs, system_profiler, PowerShell), cached 30s
+internal/metrics/       -- Prometheus counters and gauges
+internal/dockerdial/    -- connects to Docker: named pipe on Windows, Unix socket elsewhere
+internal/proxy/
+  routes.go             -- the allow-list of Docker methods and paths
+  filter.go, policy.go  -- body, bind-root and target-container checks
+  redact.go             -- environment values hidden from container inspect
+  target.go             -- the same target checks for the WebSocket console
+internal/register/
+  register.go           -- EOS registration + 30s heartbeat loop
+  renew.go              -- token renewal from half-life
+  pin.go                -- first-use pinning of the EOS server certificate
+  holder.go             -- registration state shared with request handlers
+  statedir.go           -- state file and directory permission checks
+internal/server/
+  server.go             -- HTTP mux, TLS listener, registration gate, graceful shutdown
+  healthcheck.go        -- health check pinned to the agent's own certificate
+internal/tlsutil/tls.go -- self-signed cert generation and reuse
+internal/websocket/     -- WebSocket attach + exec handlers
+internal/winacl/        -- Windows access lists for the data folder, state, secret and TLS key
 ```
+
+About 4,800 lines of Go, not counting tests.
 
 ## Dependencies
 
@@ -92,34 +114,53 @@ internal/websocket/ws.go           125 LOC -- WebSocket attach + exec handlers
 | `github.com/gorilla/websocket` | WebSocket upgrade for container console |
 | `github.com/rs/zerolog` | Structured JSON logging |
 | `github.com/prometheus/client_golang` | Prometheus metrics exposition |
+| `golang.org/x/sys` | Windows service management and access lists |
+| `github.com/Microsoft/go-winio` | Docker's named pipe on Windows |
 
 No frameworks, no ORM, no config libraries.
 
-## Wiki Pages
+## Documentation
+
+The [GitHub wiki](https://github.com/imogenlabs/eightly-agent/wiki) is generated; edit `docs/wiki/` in the repository.
 
 **Getting Started**
 
-- [[Installation]] -- Docker, binary, and build-from-source instructions
-- [[Configuration]] -- All flags and environment variables
+- [Connect to Eight.ly OS](Installation#connect-to-eightly-os) -- From install command to an online host
+- [Installation](Installation) -- Docker, binary, and build-from-source instructions
+- [Upgrading](UPGRADING) -- Upgrade steps and security changes
+- [Uninstall](Installation#uninstall) -- Remove the agent
+- [Configuration](Configuration) -- All flags and environment variables
 
 **Core Concepts**
 
-- [[Authentication]] -- HMAC-SHA256 token validation
-- [[Registration-and-Heartbeat]] -- How agents register with EOS and maintain connectivity
-- [[TLS]] -- Auto-generated certificates and custom cert support
+- [Architecture](Architecture) -- Request flow, package layout, and dependencies
+- [Security Model](Security-Model) -- Trust, bind roots, and network exposure
+- [Authentication](Authentication) -- HMAC-SHA256 token validation
+- [Registration and Heartbeat](Registration-and-Heartbeat) -- How agents register with EOS and maintain connectivity
+- [TLS](TLS) -- Auto-generated certificates and custom cert support
 
 **Features**
 
-- [[API-Reference]] -- Full endpoint documentation with examples
-- [[File-Browser]] -- Volume file management operations
-- [[WebSocket-Console]] -- Interactive container console access
+- [API Reference](API-Reference) -- Full endpoint documentation with examples
+- [File Browser](File-Browser) -- Volume file management operations
+- [WebSocket Console](WebSocket-Console) -- Interactive container console access
 
 **Help**
 
-- [[Troubleshooting]] -- Common issues and debug procedures
+- [Verifying Releases](Verifying-Releases) -- Checksums, signatures, provenance, and SBOM attestations
+- [Troubleshooting](Troubleshooting) -- Common issues and debug procedures
+- [Development](Development) -- CI/CD and install methods
+
+## License Commitment
+
+This repository will remain Apache License 2.0 in perpetuity. Future versions of the EOS protocol may be implemented in closed-source server components, but the agent itself will not change license.
+
+Apache License 2.0 — see [LICENSE](https://github.com/imogenlabs/eightly-agent/blob/main/LICENSE) for details.
 
 ## Links
 
 - [Eight.ly OS](https://eight.ly)
-- [Docker Hub](https://hub.docker.com/r/smashingtags/eightly-agent)
-- [GitHub Container Registry](https://github.com/smashingtags/eightly-agent/pkgs/container/eightly-agent)
+- [Source on GitHub](https://github.com/imogenlabs/eightly-agent)
+- [GitHub Container Registry](https://github.com/imogenlabs/eightly-agent/pkgs/container/eightly-agent)
+- [A mirror on Docker Hub](https://hub.docker.com/r/smashingtags/eightly-agent)
+- [Imogen Labs](https://imogenlabs.ai)

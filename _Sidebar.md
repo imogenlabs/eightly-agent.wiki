@@ -1,24 +1,33 @@
-**Eight.ly Agent**
+This page is published from the repository. Edit it there: [mkdocs.yml](https://github.com/imogenlabs/eightly-agent/blob/main/mkdocs.yml).
 
-- [[Home]]
 
-**Getting Started**
-- [[Installation]]
-- [[Configuration]]
+- [Home](Home)
 
-**Core Concepts**
-- [[Authentication]]
-- [[Registration-and-Heartbeat]]
-- [[TLS]]
+## Getting Started
 
-**Features**
-- [[API-Reference]]
-- [[File-Browser]]
-- [[WebSocket-Console]]
+- [Installation](Installation)
+- [Upgrading](UPGRADING)
+- [Verifying Releases](Verifying-Releases)
+- [Configuration](Configuration)
 
-**Help**
-- [[Troubleshooting]]
+## Core Concepts
 
----
+- [Architecture](Architecture)
+- [Security Model](Security-Model)
+- [Authentication](Authentication)
+- [Registration and Heartbeat](Registration-and-Heartbeat)
+- [TLS](TLS)
 
-[Eight.ly OS](https://eight.ly) | [Imogen Labs](https://imogenlabs.ai)
+## Features
+
+- [API Reference](API-Reference)
+- [File Browser](File-Browser)
+- [WebSocket Console](WebSocket-Console)
+
+## Help
+
+- [Troubleshooting](Troubleshooting)
+
+## Contributing
+
+- [Development](Development)
